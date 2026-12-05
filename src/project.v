@@ -1,8 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+`ifdef RTL_SIM
 `timescale 1ns/1ps
+`endif
 `default_nettype none
 
+// Match the powered GF180 cell view used by lint and netlist integration.
+`ifdef USE_POWER_PINS
+`define TT_NIM_CELL_POWER .VDD(VPWR), .VNW(VPWR), .VSS(VGND), .VPW(VGND),
+`else
+`define TT_NIM_CELL_POWER
+`endif
+
 module tt_um_m_byte_nonimprinting (
+`ifdef USE_POWER_PINS
+    inout wire VPWR, VGND,
+`endif
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,
@@ -26,7 +38,7 @@ module tt_um_m_byte_nonimprinting (
             assign #1 tap[i] = ~tap[i-1];
 `else
             (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__inv_1 delay_cell (
-                .I(tap[i-1]), .ZN(tap[i])
+                `TT_NIM_CELL_POWER .I(tap[i-1]), .ZN(tap[i])
             );
 `endif
         end
@@ -42,12 +54,15 @@ module tt_um_m_byte_nonimprinting (
         assign #1 erase_delay[n] = tamper | erase_delay[n-1];
 `else
         (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__or2_1 stage (
-            .A1(tamper), .A2(erase_delay[n-1]), .Z(erase_delay[n])
+            `TT_NIM_CELL_POWER .A1(tamper), .A2(erase_delay[n-1]), .Z(erase_delay[n])
         );
 `endif
     end
     wire storage_erase = tamper || erase_delay[32];
     tt_um_m_byte_nonimprinting_majority_filter clock_filter (
+`ifdef USE_POWER_PINS
+        .VPWR(VPWR), .VGND(VGND),
+`endif
         .raw(clk && !storage_erase), .filtered(phase)
     );
 
@@ -56,7 +71,7 @@ module tt_um_m_byte_nonimprinting (
     assign refresh_pulse = tap[16] ^ tap[32];
 `else
     (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__xor2_4 strobe_xor (
-        .A1(tap[16]), .A2(tap[32]), .Z(refresh_pulse)
+        `TT_NIM_CELL_POWER .A1(tap[16]), .A2(tap[32]), .Z(refresh_pulse)
     );
 `endif
     (* keep = 1 *) wire read_guard = phase ^ tap[112];
@@ -66,6 +81,9 @@ module tt_um_m_byte_nonimprinting (
 
     wire filtered_reset;
     tt_um_m_byte_nonimprinting_majority_filter reset_filter (
+`ifdef USE_POWER_PINS
+        .VPWR(VPWR), .VGND(VGND),
+`endif
         .raw(!rst_n), .filtered(filtered_reset)
     );
     // A tamper assertion bypasses the glitch filter and both clocks.
@@ -141,7 +159,7 @@ module tt_um_m_byte_nonimprinting (
     assign drain_ready = offered_sync[drain_index] != drained[drain_index];
 `else
     (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__xor2_4 ready_xor (
-        .A1(offered_sync[drain_index]), .A2(drained[drain_index]), .Z(drain_ready)
+        `TT_NIM_CELL_POWER .A1(offered_sync[drain_index]), .A2(drained[drain_index]), .Z(drain_ready)
     );
 `endif
     wire write_pending = |(offered ^ drained);
@@ -208,14 +226,14 @@ module tt_um_m_byte_nonimprinting (
     assign read_phase = {8{phase}};
 `else
     wire io_phase;
-    (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 phase_driver (.I(phase), .Z(io_phase));
+    (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 phase_driver (`TT_NIM_CELL_POWER .I(phase), .Z(io_phase));
     for (genvar g = 0; g < 2; g = g+1) begin : phase_group
         wire write_level, read_level;
-        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_4 write_driver (.I(io_phase), .Z(write_level));
-        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_4 read_driver (.I(io_phase), .Z(read_level));
+        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_4 write_driver (`TT_NIM_CELL_POWER .I(io_phase), .Z(write_level));
+        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_4 read_driver (`TT_NIM_CELL_POWER .I(io_phase), .Z(read_level));
         for (genvar b = 0; b < 4; b = b+1) begin : write_bit
             (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__xor2_4 encode (
-                .A1(write_level), .A2(drain_data[4*g+b]), .Z(physical_write[4*g+b])
+                `TT_NIM_CELL_POWER .A1(write_level), .A2(drain_data[4*g+b]), .Z(physical_write[4*g+b])
             );
         end
         assign read_phase[4*g+:4] = {4{read_level}};
@@ -252,21 +270,21 @@ module tt_um_m_byte_nonimprinting (
     wire ready_trunk;
     wire [READY_GROUPS-1:0] group_ready;
     (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 ready_root (
-        .I(drain_ready), .Z(ready_trunk)
+        `TT_NIM_CELL_POWER .I(drain_ready), .Z(ready_trunk)
     );
     for (genvar g = 0; g < READY_GROUPS; g = g+1) begin : ready_group
         (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 branch (
-            .I(ready_trunk), .Z(group_ready[g])
+            `TT_NIM_CELL_POWER .I(ready_trunk), .Z(group_ready[g])
         );
     end
     wire [(BYTE_COUNT+3)/4-1:0] local_reset_n;
     for (genvar g = 0; g < (BYTE_COUNT+3)/4; g = g+1) begin : reset_group
-        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 branch (.I(!storage_erase), .Z(local_reset_n[g]));
+        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 branch (`TT_NIM_CELL_POWER .I(!storage_erase), .Z(local_reset_n[g]));
     end
     wire [7:0] local_data [0:(BYTE_COUNT+5)/6-1];
     for (genvar g = 0; g < (BYTE_COUNT+5)/6; g = g+1) begin : data_group
         for (genvar b = 0; b < 8; b = b+1) begin : bit_driver
-            (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_4 branch (.I(physical_write[b]), .Z(local_data[g][b]));
+            (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_4 branch (`TT_NIM_CELL_POWER .I(physical_write[b]), .Z(local_data[g][b]));
         end
     end
     `endif
@@ -276,9 +294,9 @@ module tt_um_m_byte_nonimprinting (
             localparam [7:0] ROW_ADDRESS = row[7:0];
             localparam [7:0] ROW_CODE = encode_address(ROW_ADDRESS);
             assign selected[row] = bank_address == ROW_CODE[ADDR_WIDTH-1:0];
-            wire write_row = drain_ready && write_address == ROW_CODE[ADDR_WIDTH-1:0];
             localparam [7:0] RESET_BYTE = ROW_ADDRESS + 8'd1;
 `ifdef RTL_SIM
+            wire write_row = drain_ready && write_address == ROW_CODE[ADDR_WIDTH-1:0];
             reg [7:0] physical;
             always @(posedge refresh_pulse or posedge storage_erase) begin
                 if (storage_erase) physical <= RESET_BYTE;
@@ -289,18 +307,18 @@ module tt_um_m_byte_nonimprinting (
             wire [7:0] physical;
             wire local_select;
             (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__and2_4 select_driver (
-                .A1(group_ready[(row * READY_GROUPS) / BYTE_COUNT]), .A2(write_address == ROW_CODE[ADDR_WIDTH-1:0]), .Z(local_select)
+                `TT_NIM_CELL_POWER .A1(group_ready[(row * READY_GROUPS) / BYTE_COUNT]), .A2(write_address == ROW_CODE[ADDR_WIDTH-1:0]), .Z(local_select)
             );
             // Each GF180 scan flip-flop includes the normal/write data mux.
             for (genvar b = 0; b < 8; b = b + 1) begin : storage
                 if (RESET_BYTE[b]) begin : preset
                     gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2 ff (
-                        .CLK(refresh_pulse), .SETN(local_reset_n[row/4]), .D(~physical[b]),
+                        `TT_NIM_CELL_POWER .CLK(refresh_pulse), .SETN(local_reset_n[row/4]), .D(~physical[b]),
                         .SE(local_select), .SI(local_data[row/6][b]), .Q(physical[b])
                     );
                 end else begin : clear_bit
                     gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2 ff (
-                        .CLK(refresh_pulse), .RN(local_reset_n[row/4]), .D(~physical[b]),
+                        `TT_NIM_CELL_POWER .CLK(refresh_pulse), .RN(local_reset_n[row/4]), .D(~physical[b]),
                         .SE(local_select), .SI(local_data[row/6][b]), .Q(physical[b])
                     );
                 end
@@ -323,7 +341,7 @@ module tt_um_m_byte_nonimprinting (
         assign logical_bit = physical_byte[b] ^ read_phase[b];
 `else
         (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__xor2_2 read_xor (
-            .A1(physical_byte[b]), .A2(read_phase[b]), .Z(logical_bit)
+            `TT_NIM_CELL_POWER .A1(physical_byte[b]), .A2(read_phase[b]), .Z(logical_bit)
         );
 `endif
         assign decoded[b] = address_valid && logical_bit;
@@ -420,6 +438,9 @@ module tt_um_m_byte_nonimprinting (
 endmodule
 
 module tt_um_m_byte_nonimprinting_majority_filter (
+`ifdef USE_POWER_PINS
+    inout wire VPWR, VGND,
+`endif
     input  wire raw,
     output wire filtered
 );
@@ -433,7 +454,7 @@ module tt_um_m_byte_nonimprinting_majority_filter (
             assign #1 tap[i] = ~tap[i-1];
 `else
             (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__inv_1 delay_cell (
-                .I(tap[i-1]), .ZN(tap[i])
+                `TT_NIM_CELL_POWER .I(tap[i-1]), .ZN(tap[i])
             );
 `endif
         end
@@ -445,18 +466,19 @@ module tt_um_m_byte_nonimprinting_majority_filter (
 `else
     wire early_pair_n, outer_pair_n, late_pair_n;
     (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__nand2_1 early_pair (
-        .A1(tap[0]), .A2(tap[8]), .ZN(early_pair_n)
+        `TT_NIM_CELL_POWER .A1(tap[0]), .A2(tap[8]), .ZN(early_pair_n)
     );
     (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__nand2_1 outer_pair (
-        .A1(tap[0]), .A2(tap[16]), .ZN(outer_pair_n)
+        `TT_NIM_CELL_POWER .A1(tap[0]), .A2(tap[16]), .ZN(outer_pair_n)
     );
     (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__nand2_1 late_pair (
-        .A1(tap[8]), .A2(tap[16]), .ZN(late_pair_n)
+        `TT_NIM_CELL_POWER .A1(tap[8]), .A2(tap[16]), .ZN(late_pair_n)
     );
     (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__nand3_4 majority (
-        .A1(early_pair_n), .A2(outer_pair_n), .A3(late_pair_n), .ZN(filtered)
+        `TT_NIM_CELL_POWER .A1(early_pair_n), .A2(outer_pair_n), .A3(late_pair_n), .ZN(filtered)
     );
 `endif
 endmodule
 
+`undef TT_NIM_CELL_POWER
 `default_nettype wire
