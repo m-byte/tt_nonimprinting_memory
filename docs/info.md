@@ -149,8 +149,8 @@ also clears the shift registers and prefetched byte.
 Drive CLEAR_A or CLEAR_B high to erase the bank, both FIFO slots and the
 SPI registers. Either input works with both clocks stopped. Hold the pulse
 high for **at least 10 ns at the macro input**. Across all 15 routed timing
-corners, the 128 bank bits reached their erase image within **16.26 ns**.
-The bank, FIFO and SPI data were all erased within **27.60 ns** of assertion
+corners, the 128 bank bits reached their erase image within **17.34 ns**.
+The bank, FIFO and SPI data were all erased within **29.80 ns** of assertion
 at either macro input, using 3 ns input transitions. The interface stays
 in reset until the refresh release sequence completes. Tie unused tamper
 inputs low.
