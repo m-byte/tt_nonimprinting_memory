@@ -1,0 +1,114 @@
+{
+  "PL_TARGET_DENSITY_PCT": 86,
+  "CLOCK_PERIOD": 362,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "RUN_LINTER": 1,
+  "LINTER_INCLUDE_PDK_MODELS": 1,
+  "CLOCK_PORT": [
+    "clk",
+    "ui_in[1]"
+  ],
+  "PNR_SDC_FILE": "dir::timing.sdc",
+  "SIGNOFF_SDC_FILE": "dir::timing.sdc",
+  "RUN_KLAYOUT_XOR": 0,
+  "RUN_KLAYOUT_DRC": 0,
+  "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": true,
+  "TOP_MARGIN_MULT": 1,
+  "BOTTOM_MARGIN_MULT": 1,
+  "LEFT_MARGIN_MULT": 3,
+  "RIGHT_MARGIN_MULT": 3,
+  "FP_SIZING": "absolute",
+  "GRT_ALLOW_CONGESTION": 1,
+  "FP_IO_HLENGTH": 2,
+  "FP_IO_VLENGTH": 2,
+  "FP_PDN_VPITCH": 38.87,
+  "RUN_CTS": 1,
+  "FP_PDN_MULTILAYER": 0,
+  "MAGIC_DEF_LABELS": 0,
+  "MAGIC_WRITE_LEF_PINONLY": 1,
+  "SYNTH_STRATEGY": "AREA 0",
+  "PL_TIMING_DRIVEN": false,
+  "GPL_CELL_PADDING": 0,
+  "DPL_CELL_PADDING": 0,
+  "ERROR_ON_LINTER_WARNINGS": false,
+  "RUN_POST_CTS_RESIZER_TIMING": false,
+  "RUN_POST_GRT_RESIZER_TIMING": false,
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "SYNTH_ABC_BUFFERING": true,
+  "PL_MAX_DISPLACEMENT_Y": 160,
+  "CTS_ROOT_BUFFER": "gf180mcu_fd_sc_mcu7t5v0__clkbuf_8",
+  "CTS_APPLY_NDR": "none",
+  "DRT_THREADS": 3,
+  "RUN_POST_GPL_DESIGN_REPAIR": true,
+  "LIB": {},
+  "STA_CORNERS": [],
+  "TIMING_VIOLATION_CORNERS": [
+    "*"
+  ],
+  "MAX_CAP_VIOLATION_CORNERS": [
+    "*"
+  ],
+  "MAX_SLEW_VIOLATION_CORNERS": [
+    "*"
+  ],
+  "PL_MAX_DISPLACEMENT_X": 500,
+  "RSZ_CORNERS": [
+    "max_tt_025C_1v80"
+  ],
+  "DEFAULT_CORNER": "nom_tt_025C_1v80",
+  "SYNTH_EXCLUDED_CELL_FILE": "dir::no_synth.cells",
+  "SYNTH_SIZING": true,
+  "EXTRA_EXCLUDED_CELLS": [
+    "gf180mcu_fd_sc_mcu7t5v0__dly*",
+    "gf180mcu_fd_sc_mcu7t5v0__buf_1",
+    "gf180mcu_fd_sc_mcu7t5v0__clkbuf_1"
+  ],
+  "pdk::gf180mcuD": {
+    "LIB": {
+      "*_tt_025C_3v30": [
+        "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib"
+      ],
+      "*_ss_125C_3v00": [
+        "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_3v00.lib"
+      ],
+      "*_ff_n40C_3v60": [
+        "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib"
+      ],
+      "*_tt_025C_1v80": [
+        "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_1v80.lib"
+      ],
+      "*_ff_n40C_1v98": [
+        "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_1v98.lib"
+      ]
+    },
+    "STA_CORNERS": [
+      "nom_tt_025C_3v30",
+      "nom_ss_125C_3v00",
+      "nom_ff_n40C_3v60",
+      "nom_tt_025C_1v80",
+      "nom_ff_n40C_1v98",
+      "min_tt_025C_3v30",
+      "min_ss_125C_3v00",
+      "min_ff_n40C_3v60",
+      "min_tt_025C_1v80",
+      "min_ff_n40C_1v98",
+      "max_tt_025C_3v30",
+      "max_ss_125C_3v00",
+      "max_ff_n40C_3v60",
+      "max_tt_025C_1v80",
+      "max_ff_n40C_1v98"
+    ],
+    "DEFAULT_CORNER": "nom_tt_025C_1v80"
+  },
+  "CTS_CORNERS": [
+    "nom_tt_025C_1v80"
+  ],
+  "CTS_SINK_CLUSTERING_SIZE": 8,
+  "CTS_SINK_CLUSTERING_MAX_DIAMETER": 45,
+  "CTS_MAX_CAP": 0.15,
+  "CTS_MAX_SLEW": 2.4,
+  "CTS_DISTANCE_BETWEEN_BUFFERS": 40,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 35,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 42
+}

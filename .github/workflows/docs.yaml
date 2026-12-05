@@ -1,0 +1,15 @@
+name: docs
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build project datasheet
+        uses: TinyTapeout/tt-gds-action/docs@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttgf26c/d
+        with:
+          pdk: gf180mcuD
+          tools-ref: 76fd03a5b3f83f2dedb358d35bf6daa1874f5e4c
