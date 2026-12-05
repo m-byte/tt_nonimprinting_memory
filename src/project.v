@@ -32,8 +32,23 @@ module tt_um_m_byte_nonimprinting (
         end
     endgenerate
 
+    // Assert asynchronously. Each stage also sees the external request so
+    // even a short valid pulse starts the full release delay at every stage.
+    wire tamper = ui_in[3] || ui_in[4];
+    wire [32:0] erase_delay;
+    assign erase_delay[0] = tamper;
+    for (genvar n = 1; n <= 32; n = n+1) begin : erase_stretch
+`ifdef RTL_SIM
+        assign #1 erase_delay[n] = tamper | erase_delay[n-1];
+`else
+        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__or2_1 stage (
+            .A1(tamper), .A2(erase_delay[n-1]), .Z(erase_delay[n])
+        );
+`endif
+    end
+    wire storage_erase = tamper || erase_delay[32];
     tt_um_m_byte_nonimprinting_majority_filter clock_filter (
-        .raw(clk), .filtered(phase)
+        .raw(clk && !storage_erase), .filtered(phase)
     );
 
     (* keep = 1 *) wire refresh_pulse;
@@ -47,18 +62,18 @@ module tt_um_m_byte_nonimprinting (
     (* keep = 1 *) wire read_guard = phase ^ tap[112];
 
     wire sck = ui_in[1];
-    wire cs_n = ui_in[2];
+    wire cs_n = ui_in[0];
 
     wire filtered_reset;
     tt_um_m_byte_nonimprinting_majority_filter reset_filter (
         .raw(!rst_n), .filtered(filtered_reset)
     );
     // A tamper assertion bypasses the glitch filter and both clocks.
-    wire clear_request = ui_in[3] || ui_in[4] || filtered_reset;
+    wire clear_request = storage_erase || filtered_reset;
     // Assert even with clk parked. Synchronize release to the rising phase
-    // before allowing the delayed falling edge to release the storage bank.
+    // before allowing the delayed falling edge to re-enable the interface.
     (* async_reg = "true" *) reg release_meta, release_armed;
-    reg bank_reset_n;
+    reg interface_reset_n;
     always @(posedge phase or posedge clear_request) begin
         if (clear_request) begin
             release_meta <= 0;
@@ -68,10 +83,10 @@ module tt_um_m_byte_nonimprinting (
             release_armed <= release_meta;
         end
     end
-    wire wipe = !bank_reset_n;
+    wire wipe = !interface_reset_n;
     always @(negedge tap[96] or negedge release_armed) begin
-        if (!release_armed) bank_reset_n <= 0;
-        else bank_reset_n <= 1;
+        if (!release_armed) interface_reset_n <= 0;
+        else interface_reset_n <= 1;
     end
     wire command_clear = cs_n || wipe;
     reg first_edge, expired;
@@ -95,7 +110,7 @@ module tt_um_m_byte_nonimprinting (
     reg [7:0] shift_out;
     reg read_advance;
     reg write_command;
-    wire [7:0] incoming = {shift_in, ui_in[0]};
+    wire [7:0] incoming = {shift_in, ui_in[2]};
     wire read_active = (state == READ_DUMMY || state == READ);
 
     // Each two-bit twisted-ring shift register represents one base-four digit:
@@ -246,7 +261,7 @@ module tt_um_m_byte_nonimprinting (
     end
     wire [(BYTE_COUNT+3)/4-1:0] local_reset_n;
     for (genvar g = 0; g < (BYTE_COUNT+3)/4; g = g+1) begin : reset_group
-        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 branch (.I(bank_reset_n), .Z(local_reset_n[g]));
+        (* keep = 1 *) gf180mcu_fd_sc_mcu7t5v0__buf_8 branch (.I(!storage_erase), .Z(local_reset_n[g]));
     end
     wire [7:0] local_data [0:(BYTE_COUNT+5)/6-1];
     for (genvar g = 0; g < (BYTE_COUNT+5)/6; g = g+1) begin : data_group
@@ -265,8 +280,8 @@ module tt_um_m_byte_nonimprinting (
             localparam [7:0] RESET_BYTE = ROW_ADDRESS + 8'd1;
 `ifdef RTL_SIM
             reg [7:0] physical;
-            always @(posedge refresh_pulse or negedge bank_reset_n) begin
-                if (!bank_reset_n) physical <= RESET_BYTE;
+            always @(posedge refresh_pulse or posedge storage_erase) begin
+                if (storage_erase) physical <= RESET_BYTE;
                 else physical <= write_row ? physical_write : ~physical;
             end
 
@@ -398,7 +413,7 @@ module tt_um_m_byte_nonimprinting (
     end
 
     wire miso = !cs_n && !wipe && (expired ? write_command : shift_out[7]);
-    assign uo_out = {5'b0, write_pending, (!cs_n && expired), miso};
+    assign uo_out = {4'b0, miso, write_pending, (!cs_n && expired), 1'b0};
     assign uio_out = 0;
     assign uio_oe = 0;
     wire _unused = &{ena, uio_in, ui_in[7:5], 1'b0};

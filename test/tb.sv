@@ -9,8 +9,8 @@ module tb;
     reg cs_n = 1, sck = 0, mosi = 0;
     reg clear_a = 0, clear_b = 0;
     wire [7:0] uo_out, uio_out, uio_oe;
-    wire [7:0] ui_in = {3'b0, clear_b, clear_a, cs_n, sck, mosi};
-    wire miso = uo_out[0], timeout = uo_out[1], pending = uo_out[2];
+    wire [7:0] ui_in = {3'b0, clear_b, clear_a, mosi, sck, cs_n};
+    wire miso = uo_out[3], timeout = uo_out[1], pending = uo_out[2];
 
     reg check_filtered_clock = 0, expected_phase = 0;
     reg check_filtered_reset = 0;
@@ -33,15 +33,20 @@ module tb;
         .uio_oe(uio_oe), .ena(1'b1), .clk(clk ^ refresh_glitch), .rst_n(rst_n)
     );
 
-    always @(posedge dut.wipe or posedge dut.refresh_pulse) begin
+    always @(posedge dut.storage_erase or posedge dut.refresh_pulse) begin
         #1ns;
-        if (dut.wipe && dut.memory[0].physical !== 8'h01)
+        if (dut.storage_erase && dut.memory[0].physical !== 8'h01)
             $fatal(1, "First row lost its physical reset value");
     end
 
     wire [7:0] physical_rows [0:15];
     for (genvar row = 0; row < 16; row++) begin : check_capture
         assign physical_rows[row] = dut.memory[row].physical;
+        // Model one possible power-up pattern before resetting the interface.
+        initial begin
+            #150ns;
+            dut.memory[row].physical = 8'ha5 ^ row[7:0];
+        end
         logic [7:0] expected;
         always @(posedge dut.refresh_pulse) begin
             if (!dut.wipe) begin
@@ -138,6 +143,7 @@ module tb;
     endtask
 
     task automatic parked_clear(input int source, input bit level);
+        logic [7:0] before_reset [0:15];
         write_start(0);
         expect_transfer(8'ha5, 1);
         spi_end();
@@ -151,18 +157,20 @@ module tb;
         expect_transfer(8'h96, 1);
         expect_transfer(8'h69, 1);
         if (!pending) $fatal(1, "Missing queued writes before parked clear");
+        for (int i = 0; i < dut.BYTE_COUNT; i++) before_reset[i] = physical_rows[i];
         case (source)
             0: clear_a = 1;
             1: clear_b = 1;
             2: rst_n = 0;
         endcase
         // The behavioral filter delays rst_n. Tamper assertions bypass it.
-        if (source == 2) #40ns; else #2ns;
+        if (source == 2) #40ns; else #10ns;
         if (!dut.wipe || pending || miso || timeout ||
             dut.write_slot[0] !== '0 || dut.write_slot[1] !== '0)
             $fatal(1, "Parked clear failed to erase the FIFO or abort SPI");
         for (int i = 0; i < dut.BYTE_COUNT; i++)
-            if (physical_rows[i] !== 8'(i+1)) $fatal(1, "Parked clear missed row %0d", i);
+            if (physical_rows[i] !== (source == 2 ? before_reset[i] : 8'(i+1)))
+                $fatal(1, "Parked source %0d corrupted row %0d", source, i);
         clear_a = 0;
         clear_b = 0;
         rst_n = 1;
@@ -174,7 +182,8 @@ module tb;
         #2us;
         if (dut.wipe) $fatal(1, "Reset failed to release");
         read_start(0);
-        for (int i = 0; i < dut.BYTE_COUNT; i++) expect_transfer(0, 8'(i+1));
+        for (int i = 0; i < dut.BYTE_COUNT; i++)
+            expect_transfer(0, source == 2 ? before_reset[i] ^ {8{level}} : 8'(i+1));
         spi_end();
     endtask
 
@@ -189,6 +198,15 @@ module tb;
         repeat (3) @(negedge clk);
         #1us;
 
+        read_start(0);
+        for (int row = 0; row < dut.BYTE_COUNT; row++)
+            expect_transfer(0, 8'ha5 ^ row[7:0]);
+        spi_end();
+        clear_a = 1;
+        #10ns;
+        clear_a = 0;
+        repeat (6) @(clk);
+        #2us;
         read_start(8'h00);
         for (int row = 0; row < dut.BYTE_COUNT; row++)
             expect_transfer(8'h00, row[7:0] + 8'd1);
@@ -387,7 +405,7 @@ module tb;
         expect_transfer(8'h00, 8'h00);
         spi_end();
 
-        for (int source = 0; source < 3; source++) begin
+        for (int source = 2; source >= 0; source--) begin
             parked_clear(source, 0);
             parked_clear(source, 1);
         end

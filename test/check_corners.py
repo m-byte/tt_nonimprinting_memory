@@ -1,4 +1,5 @@
 """Verify extracted timing and refresh-edge behavior in the submission build."""
+from functools import lru_cache
 import fnmatch
 import json
 import math
@@ -7,6 +8,27 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+
+@lru_cache(maxsize=None)
+def bank_constraints(model):
+    """Bound each bank timing requirement over all tabulated input slews."""
+    liberty = Path(model).read_text()
+    cells = re.findall(r"^  cell\([^)]*__sdff[rs]nq_2\) \{(.*?)^  \}",
+                       liberty, re.M | re.S)
+    if len(cells) != 2:
+        raise ValueError(f"Missing bank flip-flop models in {model}")
+    limits = {}
+    for kind in ("recovery_rising", "removal_rising", "min_pulse_width"):
+        values = []
+        for cell in cells:
+            for timing in cell.split("timing() {")[1:]:
+                timing = timing.split("\n      }")[0]
+                if f"timing_type : {kind} ;" in timing:
+                    for table in re.findall(r"values\((.*?)\);", timing, re.S):
+                        values.extend(float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", table))
+        limits[kind] = max(values)
+    return limits
+
 
 run = Path(sys.argv[1]).resolve()
 post, = run.glob("*-openroad-stapostpnr")
@@ -72,5 +94,31 @@ for corner in sorted(corners):
         else:
             print(f"{corner} CLEAR_{'A' if pin == 3 else 'B'} "
                   f"last data erased in {max(map(float, arrivals)):.5f} ns")
+        bounds = {}
+        for event in ("assert", "release", "resume"):
+            detail = edge_reports / f"{corner}-clear-{pin}-{event}.rpt"
+            with detail.open("w") as stream:
+                subprocess.run(["sta", "-exit", str(edge_check.with_name("erase_release.tcl"))],
+                               stdout=stream, stderr=subprocess.STDOUT, check=True,
+                               env=dict(env, EVENT=event))
+            result = detail.read_text()
+            if "Error:" in result or "No paths found" in result:
+                errors.append(f"Incomplete erase timing in {detail}")
+            for section in result.split("Bound ")[1:]:
+                arrival = re.search(r"^\s*([0-9.]+)\s+data arrival time", section, re.M)
+                if arrival:
+                    bounds[section.splitlines()[0]] = float(arrival[1])
+        limits = bank_constraints(model)
+        uncertainty = float(config["CLOCK_UNCERTAINTY_CONSTRAINT"])
+        release = 10 + bounds["earliest_release"]
+        margins = {
+            "charge": 10 - bounds["charged"],
+            "pulse width": release - bounds["asserted"] - limits["min_pulse_width"],
+            "removal": release - max(bounds["strobe_fall"], bounds["strobe_rise"]) - limits["removal_rising"],
+            "recovery": bounds["next_strobe"] - bounds["released"] - limits["recovery_rising"],
+        }
+        for check, margin in margins.items():
+            if margin < uncertainty:
+                errors.append(f"{corner} clear {pin} {check} margin {margin:.3f} ns")
 if errors:
     sys.exit("\n".join(errors))

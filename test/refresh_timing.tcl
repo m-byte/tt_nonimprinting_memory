@@ -25,7 +25,6 @@ set_case_analysis $::env(OLD_PHASE) $late_input
 set bank [get_cells -filter {ref_name =~ *sdff*nq*} *]
 if {![llength $bank] || [llength $bank] % 8} { error "Expected complete storage rows" }
 set data [get_pins -of_objects $bank -filter {name == D || name == SI || name == SE}]
-set resets [get_pins -of_objects $bank -filter {name == RN || name == SETN}]
 set write_drivers [get_pins -of_objects [get_cells -hierarchical *write_driver] -filter {name == Z}]
 if {![llength $write_drivers]} { error "Missing live write-phase buffers" }
 set si [get_pins -of_objects $bank -filter {name == SI}]
@@ -35,10 +34,14 @@ foreach edge {rise fall} {
 foreach delay {min max} {
     report_checks -to $data -path_delay $delay -digits 4
 }
-set release [get_cells -of_objects [get_pins -of_objects [get_nets bank_reset_n] -filter {direction == output}]]
+# Reset releases the refresh-side FIFO synchronizers on the delayed low phase.
+set release [get_cells -of_objects [get_pins -of_objects [get_nets interface_reset_n] -filter {direction == output}]]
 set_case_analysis 1 [get_pins -of_objects $release -filter {name == RN}]
+set fifo_q [get_pins -of_objects [get_nets {offered_meta*}] -filter {name == Q}]
+set fifo_rn [get_pins -of_objects [get_cells -of_objects $fifo_q] -filter {name == RN}]
+if {[llength $fifo_rn] != 2} {error "Expected two FIFO request synchronizers"}
 foreach delay {min max} {
-    report_checks -rise_to $resets -path_delay $delay -digits 4
+    report_checks -rise_to $fifo_rn -path_delay $delay -digits 4
 }
 
 # The sampled byte, guard and equality result must settle within four SCKs.

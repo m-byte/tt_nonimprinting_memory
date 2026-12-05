@@ -6,7 +6,7 @@ set_clock_groups -asynchronous -group [get_clocks {refresh_input refresh}] -grou
 
 set io_delay [expr {$::env(CLOCK_PERIOD) * $::env(IO_DELAY_CONSTRAINT) / 100.0}]
 set_input_delay $io_delay -clock [get_clocks spi] [get_ports {ui_in[0] ui_in[2]}]
-set_output_delay $io_delay -clock [get_clocks spi] [get_ports {uo_out[0]}]
+set_output_delay $io_delay -clock [get_clocks spi] [get_ports {uo_out[3]}]
 
 set_max_fanout $::env(MAX_FANOUT_CONSTRAINT) [current_design]
 if {[info exists ::env(MAX_TRANSITION_CONSTRAINT)]} {

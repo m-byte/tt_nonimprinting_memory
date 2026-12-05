@@ -38,6 +38,54 @@ margin for pauses. A stopped refresh clock pauses inversion, queued writes,
 reset release and the frame deadline. The 1 Hz nominal rate describes
 the intended inversion cadence.
 
+## ETR demo board
+
+Use the onboard RP2350 as the SPI0 host in mode 0. Drive CS_N as a GPIO so
+it stays low across the command, address and data bytes.
+
+| Signal | ASIC pin | RP2350 pin and role |
+| --- | --- | --- |
+| CS_N | `ui[0]` | GPIO17, output, initially high |
+| SCK | `ui[1]` | GPIO18, SPI0 SCK |
+| MOSI | `ui[2]` | GPIO19, SPI0 TX |
+| MISO | `uo[3]` | GPIO36, SPI0 RX |
+| CLEAR_A | `ui[3]` | GPIO20 and SW1 position 4 |
+| CLEAR_B | `ui[4]` | GPIO21 and SW1 position 5 |
+| TIMEOUT | `uo[1]` | GPIO34, input |
+| WRITE_PENDING | `uo[2]` | GPIO35, input |
+
+Leave SW1 positions 1–3 OFF while the RP2350 drives SPI. Configure each
+clear input independently:
+
+| Signal | MCU-controlled erase | Switch-controlled erase |
+| --- | --- | --- |
+| CLEAR_A | Leave SW1 position 4 OFF. Drive GPIO20 low and pulse it high to erase. | Set GPIO20 to input with pull-down. Switch 4 ON holds erase active. |
+| CLEAR_B | Leave SW1 position 5 OFF. Drive GPIO21 low and pulse it high to erase. | Set GPIO21 to input with pull-down. Switch 5 ON holds erase active. |
+
+Return a manual erase switch to OFF to release that source. The MCU can
+read the switch state on its GPIO in input mode. Both clear sources must
+be inactive for the bank to resume operation.
+
+For automatic refresh, drive the dedicated project clock at 1 Hz on GPIO16.
+For manual stepping, stop automatic clocking and configure GPIO16 as an
+input. SW3 (Project Clock) drives the same signal. A press and release
+provide two refresh edges.
+
+This MicroPython example sets up MCU-controlled CLEAR_A and switch-controlled
+CLEAR_B after project selection.
+
+```python
+from machine import Pin, SPI
+
+cs_n = Pin(17, Pin.OUT, value=1)
+clear_a = Pin(20, Pin.OUT, value=0)
+clear_b = Pin(21, Pin.IN, Pin.PULL_DOWN)
+spi = SPI(0, baudrate=1_000_000, polarity=0, phase=0,
+          sck=Pin(18), mosi=Pin(19), miso=Pin(36))
+```
+
+[ETR demo-board schematic and GPIO map](https://github.com/TinyTapeout/tt-demo-pcb#rp2-pinout)
+
 ## SPI
 
 Use SPI mode 0, MSB first. Pull CS_N low to start a frame
@@ -101,24 +149,31 @@ also clears the shift registers and prefetched byte.
 Drive CLEAR_A or CLEAR_B high to erase the bank, both FIFO slots and the
 SPI registers. Either input works with both clocks stopped. Hold the pulse
 high for **at least 10 ns at the macro input**. Across all 15 routed timing
-corners, every data-bearing flip-flop reached its erased state **within
-24.23 ns of assertion** at either macro input, using 3 ns input transitions.
-The internal wipe stays active after a captured pulse ends. Tie unused
-tamper inputs low.
+corners, the 128 bank bits reached their erase image within **16.26 ns**.
+The bank, FIFO and SPI data were all erased within **27.60 ns** of assertion
+at either macro input, using 3 ns input transitions. The interface stays
+in reset until the refresh release sequence completes. Tie unused tamper
+inputs low.
 
-Driving `rst_n` low triggers the same erase through its majority filter.
-All three inputs abort the active frame and restore the bank to its reset
-image. Address `0x00` holds `0x01`, address `0x01` holds `0x02`, and so on
-through `0x0F`, which holds `0x10`.
+Only the two CLEAR inputs load the bank image. Address `0x00` holds
+`0x01`, address `0x01` holds `0x02`, and so on through `0x0F`, which
+holds `0x10`. An active CLEAR also holds the internal refresh phase low.
 
-For startup or recovery, hold CS_N high, drive both CLEAR pins low and
-release `rst_n` high. Allow six refresh edge intervals before starting
-SPI. Two filtered rising edges arm release, and the following delayed
-falling edge releases the bank. With refresh parked, the bank stays in reset.
+Driving `rst_n` low resets the SPI controller and scrubs the write FIFO.
+For a controlled warm reset, drain any writes you want to keep, park
+refresh at a stable level, and assert reset before restarting refresh.
+Keep CS_N high during recovery. After releasing all reset and clear
+inputs, allow six refresh edge intervals before starting SPI.
+
+For normal startup, pulse either CLEAR input to initialize the bytes.
+To observe power-up contents, leave both CLEAR inputs low throughout
+selection, park refresh low, and reset the SPI controller with `rst_n`.
+Release reset and run three full refresh cycles before reading the bank
+at low phase. With no CLEAR pulse, the power-up bytes are unspecified.
 
 ## How to test
 
-After startup, pull CS_N low and send `03 00 00` to read from address
-`0x00`. Clock 17 more bytes and check MISO. The first 16 bytes should be
+Pulse either CLEAR input and allow six refresh edges. Pull CS_N low and
+send `03 00 00` to read from address `0x00`. Clock 17 more bytes and check MISO. The first 16 bytes should be
 `01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10`. The seventeenth
 should be `00` for the first unmapped address. Raise CS_N to finish.

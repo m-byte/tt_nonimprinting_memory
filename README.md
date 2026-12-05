@@ -6,6 +6,7 @@ bits while preserving the logical data.
 
 - Read or write sequential bytes over mode 0 SPI using `0x03` (read) or `0x02` (write).
 - Assert either `CLEAR_A` or `CLEAR_B` to erase the bank and buffered data, even with both clocks stopped. The bank resets to `0x01` through `0x10`.
+- Pulse `rst_n` to reset SPI and scrub queued writes while preserving the memory bank.
 
 See the [project datasheet](docs/info.md) for pins, timing, startup, and SPI examples.
 

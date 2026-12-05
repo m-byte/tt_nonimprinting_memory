@@ -7,7 +7,17 @@ set tpin [get_ports "ui_in\[$::env(PIN)\]"]
 set other [expr {7 - $::env(PIN)}]
 set_case_analysis 0 [get_ports "ui_in\[$other\]"]
 set_case_analysis 1 [get_ports rst_n]
-set_case_analysis 0 [get_ports {ui_in[2]}]
+set_case_analysis 0 [get_ports {ui_in[0]}]
+# Measure only asynchronous erasure. Leave clock levels unspecified so
+# both high- and low-clock Liberty preset/clear arcs contribute.
+foreach cell [get_cells -filter {ref_name =~ *dff*} *] {
+    set clk_pin [get_pins -of_objects $cell -filter {name == CLK || name == CLKN}]
+    set_disable_timing -from [get_property $clk_pin name] -to Q $cell
+}
+# On assertion each OR stage is driven directly through A1.
+foreach cell [get_cells {erase_stretch*.stage}] {
+    set_disable_timing -from A2 -to Z $cell
+}
 set_input_transition 3.0 $tpin
 set bank [get_cells -filter {ref_name =~ *sdff*nq*} *]
 set bank_bits [get_pins -of_objects $bank -filter {name == Q}]
