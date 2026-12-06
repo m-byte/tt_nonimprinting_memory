@@ -31,6 +31,7 @@
   "//": "https://tinytapeout.com/faq/#how-can-i-map-an-additional-external-clock-to-one-of-the-gpios",
   "CLOCK_PORT": ["clk", "ui_in[1]"],
 
+  "MACRO_PLACEMENT_CFG": "dir::bank-placement.cfg",
   "PNR_SDC_FILE": "dir::timing.sdc",
   "SIGNOFF_SDC_FILE": "dir::timing.sdc",
   "SYNTH_STRATEGY": "AREA 0",

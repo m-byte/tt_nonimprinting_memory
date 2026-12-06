@@ -16,7 +16,10 @@ hold, fanout, capacitance and 3 ns transition checks across 15 timing
 corners. These combine three interconnect models with five process,
 voltage and temperature models, including typical silicon at 1.8 V and
 25 °C. Both refresh edges were checked for bank capture, reset release
-and read settling.
+and read settling. Worst setup slack was **1.331 ns** and worst hold slack was
+**0.208 ns**. Across both refresh transitions and all 15 corners, the
+largest difference in rising strobe arrival time among the 128 storage
+clock pins was **0.468 ns**.
 
 ## Clock frequencies
 
@@ -149,8 +152,8 @@ also clears the shift registers and prefetched byte.
 Drive CLEAR_A or CLEAR_B high to erase the bank, both FIFO slots and the
 SPI registers. Either input works with both clocks stopped. Hold the pulse
 high for **at least 10 ns at the macro input**. Across all 15 routed timing
-corners, the 128 bank bits reached their erase image within **17.34 ns**.
-The bank, FIFO and SPI data were all erased within **29.80 ns** of assertion
+corners, the 128 bank bits reached their erase image within **13.26 ns**.
+The bank, FIFO and SPI data were all erased within **27.76 ns** of assertion
 at either macro input, using 3 ns input transitions. The interface stays
 in reset until the refresh release sequence completes. Tie unused tamper
 inputs low.
